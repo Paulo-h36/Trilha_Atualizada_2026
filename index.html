@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Painel Tático PMES - Elite v11</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root { 
+            --bg-color: #1e272e; 
+            --card-bg: #2f3640; 
+            --text-color: #dcdde1; 
+            --accent-color: #3498db; 
+            --border-color: #57606f; 
+            --success: #2ecc71;
+            --danger: #e74c3c;
+            --warning: #f1c40f;
+        }
+        
+        body { font-family: 'Segoe UI', sans-serif; background-color: var(--bg-color); color: var(--text-color); margin: 0; padding: 20px; line-height: 1.5; }
+        
+        /* Login */
+        #dashboard-wrapper { display: none; }
+        #login-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: var(--bg-color); display: flex; align-items: center; justify-content: center; z-index: 9999; }
+        .login-card { background: var(--card-bg); padding: 40px; border-radius: 12px; text-align: center; border: 1px solid var(--border-color); width: 320px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
+        .login-card input { width: 100%; padding: 12px; margin: 10px 0; background: #1e272e; border: 1px solid var(--border-color); color: white; border-radius: 6px; box-sizing: border-box; }
+        
+        /* Grid de Matérias */
+        .container { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px; max-width: 1600px; margin: auto; }
+        .card { background: var(--card-bg); border-radius: 10px; border: 1px solid var(--border-color); padding: 20px; height: 600px; display: flex; flex-direction: column; }
+        
+        .scroll-list { flex: 1; overflow-y: auto; margin-top: 15px; padding-right: 10px; }
+        .scroll-list::-webkit-scrollbar { width: 6px; }
+        .scroll-list::-webkit-scrollbar-thumb { background: var(--border-color); border-radius: 10px; }
+
+        .item-row { display: flex; align-items: flex-start; padding: 10px 0; border-bottom: 1px solid rgba(87, 96, 111, 0.2); }
+        .item-row input { margin-right: 12px; margin-top: 4px; transform: scale(1.3); cursor: pointer; }
+        .item-row label { cursor: pointer; font-size: 0.95em; }
+
+        .category-header { color: var(--accent-color); font-weight: bold; margin: 20px 0 10px 0; font-size: 0.85em; text-transform: uppercase; letter-spacing: 1px; border-bottom: 1px solid var(--border-color); padding-bottom: 5px; }
+
+        /* Cronograma de Estudos */
+        .schedule-section { max-width: 1600px; margin: 40px auto; background: var(--card-bg); padding: 25px; border-radius: 10px; border: 1px solid var(--border-color); overflow-x: auto; }
+        .schedule-table { width: 100%; border-collapse: collapse; min-width: 800px; }
+        .schedule-table th, .schedule-table td { border: 1px solid var(--border-color); padding: 12px; text-align: center; font-size: 0.9em; }
+        .schedule-table th { background: rgba(0,0,0,0.2); color: var(--accent-color); }
+        .schedule-cell { cursor: pointer; transition: 0.3s; }
+        .schedule-cell:hover { background: rgba(52, 152, 219, 0.2); }
+        .schedule-cell.completed { background: var(--success) !important; color: white; font-weight: bold; }
+
+        /* Dashboard de Rendimento */
+        .analytics-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; max-width: 1600px; margin: 30px auto; }
+        .stat-card { background: var(--card-bg); padding: 25px; border-radius: 10px; border: 1px solid var(--border-color); text-align: center; }
+        .chart-box { width: 100%; height: 280px; position: relative; }
+
+        .performance-numbers { display: flex; justify-content: center; gap: 40px; margin-top: 20px; font-weight: bold; font-size: 1.2em; }
+        .num-box span { display: block; font-size: 0.8em; color: var(--text-color); opacity: 0.7; }
+
+        .controls { background: var(--card-bg); padding: 20px; border-radius: 10px; border: 1px solid var(--border-color); max-width: 800px; margin: 20px auto; text-align: center; }
+        .controls input { padding: 10px; background: #1e272e; border: 1px solid var(--border-color); color: white; border-radius: 4px; margin: 5px; }
+        
+        button { background: var(--accent-color); border: none; padding: 12px 20px; color: white; cursor: pointer; font-weight: bold; border-radius: 6px; transition: 0.2s; }
+        button:hover { filter: brightness(1.2); }
+        .btn-reset { background: #57606f; font-size: 0.8em; margin-bottom: 10px; }
+
+        /* Frases Motivacionais */
+        .motto { margin-top: 15px; font-weight: 800; color: var(--warning); letter-spacing: 1px; text-transform: uppercase; font-size: 1.1em; }
+        .sub-motto { font-style: italic; color: #95a5a6; font-size: 0.9em; margin-top: 5px; }
+
+        h1, h2, h3 { margin-top: 0; }
+    </style>
+</head>
+<body>
+
+    <div id="login-overlay">
+        <div class="login-card">
+            <h2 style="color: var(--accent-color);">PMES TÁTICO</h2>
+            <input type="text" id="userInput" placeholder="Usuário">
+            <input type="password" id="passInput" placeholder="Senha">
+            <button onclick="auth('login')">ENTRAR</button>
+            <button onclick="auth('register')" style="background:transparent; color: var(--accent-color); font-size: 0.8em; margin-top: 10px;">Criar nova conta</button>
+        </div>
+    </div>
+
+    <div id="dashboard-wrapper">
+        <header style="text-align: center; margin-bottom: 30px;">
+            <h1 style="letter-spacing: 2px;">QUADRO DE EVOLUÇÃO - PMES</h1>
+        </header>
+        
+        <div class="container">
+            <!-- Coluna Português, RLM, Geo, Hist (Matérias mantidas conforme solicitações anteriores) -->
+            <!-- ... [Blocos de matérias] ... -->
+            <div class="card">
+                <h3>Língua Portuguesa</h3>
+                <div class="scroll-list" id="list-lp">
+                    <div class="category-header">I. Fonética e Fonologia</div>
+                    <div class="item-row"><input type="checkbox" class="task-check" onchange="save()"><label>Letras e Fonemas</label></div>
+                    <div class="item-row"><input type="checkbox" class="task-check" onchange="save()"><label>Encontros Vocálicos</label></div>
+                    <div class="item-row"><input type="checkbox" class="task-check" onchange="save()"><label>Encontros Consonantais/Dígrafos</label></div>
+                    <div class="item-row"><input type="checkbox" class="task-check" onchange="save()"><label>Sílaba/Acentuação Tônica</label></div>
+                    <div class="item-row"><input type="checkbox" class="task-check" onchange="save()"><label>Ortografia Oficial</label></div>
+                    <div class="item-row"><input type="checkbox" class="task-check" onchange="save()"><label>Acentuação Gráfica</label></div>
+                    <div class="item-row"><input type="checkbox" class="task-check" onchange="save()"><label>Uso do Hífen</label></div>
+                    <div class="category-header">II. Morfologia</div>
+                    <div class="item-row"><input type="checkbox" class="task-check" onchange="save()"><label>Estrutura e Formação de Palavras</label></div>
+                    <div class="item-row"><input type="checkbox" class="task-check" onchange="save()"><label>Substantivo</label></div>
+                    <div class="item-row"><input type="checkbox" class="task-check" onchange="save()"><label>Artigo</label></div>
+                    <div class="item-row"><input type="checkbox" class="task-check" onchange="save()"><label>Adjetivo</label></div>
+                    <div class="item-row"><input type="checkbox" class="task-check" onchange="save()"><label>Numeral</label></div>
+                    <div class="item-row"><input type="checkbox" class="task-check" onchange="save()"><label>Pronome</label></div>
+                    <div class="item-row"><input type="checkbox" class="task-check" onchange="save()"><label>Verbo</label></div>
+                    <div class="item-row"><input type="checkbox" class="task-check" onchange="save()"><label>Advérbio</label></div>
+                    <div class="item-row"><input type="checkbox" class="task-check" onchange="save()"><label>Preposição</label></div>
+                    <div class="item-row"><input type="checkbox" class="task-check" onchange="save()"><label>Conjunção</label></div>
+                    <div class="item-row"><input type="checkbox" class="task-check" onchange="save()"><label>Interjeição</label></div>
+                    <div class="item-row"><input type="checkbox" class="task-check" onchange="save()"><label>Colocação Pronominal</label></div>
+                    <div class="category-header">III. Sintaxe</div>
+                    <div class="item-row"><input type="checkbox" class="task-check" onchange="save()"><label>Frase, Oração e Período</label></div>
+                    <div class="item-row"><input type="checkbox" class="task-check" onchange="save()"><label>Termos Essenciais</label></div>
+                    <div class="item-row"><input type="checkbox" class="task-check" onchange="save()"><label>Termos Integrantes</label></div>
+                    <div class="item-row"><input type="checkbox" class="task-check" onchange="save()"><label>Termos Acessórios</label></div>
+                    <div class="item-row"><input type="checkbox" class="task-check" onchange="save()"><label>Período Composto</label></div>
+                    <div class="item-row"><input type="checkbox" class="task-check" onchange="save()"><label>Orações Reduzidas</label></div>
+                    <div class="item-row"><input type="checkbox" class="task-check" onchange="save()"><label>Concordância Nominal/Verbal</label></div>
+                    <div class="item-row"><input type="checkbox" class="task-check" onchange="save()"><label>Regência Nominal/Verbal</label></div>
+                    <div class="item-row"><input type="checkbox" class="task-check" onchange="save()"><label>Crase</label></div>
+                    <div class="item-row"><input type="checkbox" class="task-check" onchange="save()"><label>Pontuação</label></div>
+                    <div class="category-header">IV. Semântica</div>
+                    <div class="item-row"><input type="checkbox" class="task-check" onchange="save()"><label>Sinonímia e Antonímia</label></div>
+                    <div class="item-row"><input type="checkbox" class="task-check" onchange="save()"><label>Denotação e Conotação</label></div>
+                    <div class="item-row"><input type="checkbox" class="task-check" onchange="save()"><label>Figuras de Linguagem</label></div>
+                </div>
+            </div>
+
+            <div class="card">
+                <h3>Raciocínio Lógico e Matemático</h3>
+                <div class="scroll-list" id="list-rlm">
+                    <div class="item-row"><input type="checkbox" class="task-check" onchange="save()"><label>1. Estruturas lógicas</label></div>
+                    <div class="item-row"><input type="checkbox" class="task-check" onchange="save()"><label>2. Lógica de argumentação</label></div>
+                    <div class="item-row"><input type="checkbox" class="task-check" onchange="save()"><label>3. Diagramas lógicos</label></div>
+                    <div class="item-row"><input type="checkbox" class="task-check" onchange="save()"><label>4. Teoria de conjuntos: numéricos, naturais, inteiros, racionais e reais</label></div>
+                    <div class="item-row"><input type="checkbox" class="task-check" onchange="save()"><label>5. Relações, Equações de 1º e 2º graus, sistemas</label></div>
+                    <div class="item-row"><input type="checkbox" class="task-check" onchange="save()"><label>6. Inequações do 1º e do 2º grau</label></div>
+                    <div class="item-row"><input type="checkbox" class="task-check" onchange="save()"><label>7. Funções do 1º grau e do 2º grau e sua representação gráfica</label></div>
+                    <div class="item-row"><input type="checkbox" class="task-check" onchange="save()"><label>8. Matrizes e Determinantes</label></div>
+                    <div class="item-row"><input type="checkbox" class="task-check" onchange="save()"><label>9. Sistemas Lineares</label></div>
+                    <div class="item-row"><input type="checkbox" class="task-check" onchange="save()"><label>10. Análise Combinatória</label></div>
+                    <div class="item-row"><input type="checkbox" class="task-check" onchange="save()"><label>11. Geometria espacial</label></div>
+                    <div class="item-row"><input type="checkbox" class="task-check" onchange="save()"><label>12. Geometria de sólidos</label></div>
+                </div>
+            </div>
+
+            <div class="card">
+                <h3>Geografia Geral, Brasil e ES</h3>
+                <div class="scroll-list" id="list-geo">
+                    <div class="item-row"><input type="checkbox" class="task-check" onchange="save()"><label>1. Movimentos da Terra e organização do espaço</label></div>
+                    <div class="item-row"><input type="checkbox" class="task-check" onchange="save()"><label>2. Paisagens mundiais</label></div>
+                    <div class="item-row"><input type="checkbox" class="task-check" onchange="save()"><label>3. Dinâmica da Litosfera</label></div>
+                    <div class="item-row"><input type="checkbox" class="task-check" onchange="save()"><label>4. Continentes e oceanos</label></div>
+                    <div class="item-row"><input type="checkbox" class="task-check" onchange="save()"><label>5. Relevo terrestre, minerais e rochas</label></div>
+                    <div class="item-row"><input type="checkbox" class="task-check" onchange="save()"><label>6. Solos: manejo e conservação</label></div>
+                    <div class="item-row"><input type="checkbox" class="task-check" onchange="save()"><label>7. Regiões brasileiras</label></div>
+                    <div class="item-row"><input type="checkbox" class="task-check" onchange="save()"><label>8. Regiões do Espírito Santo</label></div>
+                    <div class="item-row"><input type="checkbox" class="task-check" onchange="save()"><label>9. Relação entre componentes/Delimitação de regiões</label></div>
+                    <div class="item-row"><input type="checkbox" class="task-check" onchange="save()"><label>10. Regiões mundiais, biomas e domínios morfoclimáticos</label></div>
+                    <div class="item-row"><input type="checkbox" class="task-check" onchange="save()"><label>11. Dinâmica da atmosfera e clima</label></div>
+                    <div class="item-row"><input type="checkbox" class="task-check" onchange="save()"><label>12. Fenômenos naturais e alterações antrópicas</label></div>
+                    <div class="item-row"><input type="checkbox" class="task-check" onchange="save()"><label>13. Dinâmica da hidrosfera</label></div>
+                    <div class="item-row"><input type="checkbox" class="task-check" onchange="save()"><label>14. Bacias hidrográficas, rios e lagos</label></div>
+                    <div class="item-row"><input type="checkbox" class="task-check" onchange="save()"><label>15. Águas oceânicas</label></div>
+                </div>
+            </div>
+
+            <div class="card">
+                <h3>História do Brasil e ES</h3>
+                <div class="scroll-list" id="list-hist">
+                    <div class="item-row"><input type="checkbox" class="task-check" onchange="save()"><label>1. Sociedade colonial: economia e cultura</label></div>
+                    <div class="item-row"><input type="checkbox" class="task-check" onchange="save()"><label>2. Independência e nascimento do Estado</label></div>
+                    <div class="item-row"><input type="checkbox" class="task-check" onchange="save()"><label>3. Organização do Estado monárquico</label></div>
+                    <div class="item-row"><input type="checkbox" class="task-check" onchange="save()"><label>4. Vida intelectual e política no séc XIX</label></div>
+                    <div class="item-row"><input type="checkbox" class="task-check" onchange="save()"><label>5. Organização política do Estado republicano</label></div>
+                    <div class="item-row"><input type="checkbox" class="task-check" onchange="save()"><label>6. 1ª Guerra Mundial e efeitos no Brasil</label></div>
+                    <div class="item-row"><input type="checkbox" class="task-check" onchange="save()"><label>7. Revolução de 1930</label></div>
+                    <div class="item-row"><input type="checkbox" class="task-check" onchange="save()"><label>8. Período Vargas</label></div>
+                    <div class="item-row"><input type="checkbox" class="task-check" onchange="save()"><label>9. 2ª Guerra Mundial e efeitos no Brasil</label></div>
+                    <div class="item-row"><input type="checkbox" class="task-check" onchange="save()"><label>10. Governos democráticos, militares e Nova República</label></div>
+                    <div class="item-row"><input type="checkbox" class="task-check" onchange="save()"><label>11. Cultura do Brasil Republicano</label></div>
+                    <div class="item-row"><input type="checkbox" class="task-check" onchange="save()"><label>12. História do Espírito Santo</label></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- CRONOGRAMA DE ESTUDOS (NOVA SEÇÃO) -->
+        <div class="schedule-section">
+            <h3 style="margin-bottom: 20px;">Cronograma de Estudos Semanal</h3>
+            <table class="schedule-table">
+                <thead>
+                    <tr>
+                        <th>Semana</th>
+                        <th>Segunda</th>
+                        <th>Terça</th>
+                        <th>Quarta</th>
+                        <th>Quinta</th>
+                        <th>Sexta</th>
+                        <th>Sábado</th>
+                    </tr>
+                </thead>
+                <tbody id="schedule-body">
+                    <!-- Gerado via JS para manter limpo -->
+                </tbody>
+            </table>
+        </div>
+
+        <!-- DASHBOARD DE RENDIMENTO -->
+        <h2 style="text-align: center; margin-top: 60px;">Acompanhamento de Rendimento Individual</h2>
+        <div class="analytics-grid">
+            <div class="stat-card">
+                <h3>Percentual de rendimento</h3>
+                <div class="chart-box"><canvas id="yieldChart"></canvas></div>
+            </div>
+            <div class="stat-card" style="grid-column: span 2;">
+                <div style="display:flex; justify-content: space-between; align-items:center">
+                    <h3>Histórico de resoluções</h3>
+                    <button class="btn-reset" onclick="resetHistory()">Zerar questões resolvidas</button>
+                </div>
+                <div class="chart-box"><canvas id="historyChart"></canvas></div>
+            </div>
+        </div>
+
+        <div class="performance-numbers">
+            <div class="num-box"><strong id="totalQ">0</strong><span>Resoluções de Questões</span></div>
+            <div class="num-box" style="color: var(--success);"><strong id="correctQ">0</strong><span>Resoluções Corretas</span></div>
+            <div class="num-box" style="color: var(--danger);"><strong id="wrongQ">0</strong><span>Resoluções Erradas</span></div>
+        </div>
+
+        <div class="controls">
+            <h3>Lançar Atividade do Dia</h3>
+            <input type="date" id="inputDate">
+            <input type="number" id="inputCorrect" placeholder="Acertos">
+            <input type="number" id="inputWrong" placeholder="Erros">
+            <button onclick="addData()">LANÇAR DESEMPENHO</button>
+        </div>
+
+        <div class="stat-card" style="max-width: 550px; margin: 40px auto;">
+            <h3>Progresso Total Edital</h3>
+            <div class="chart-box" style="height: 200px;"><canvas id="donutChart"></canvas></div>
+            <div class="motto">A farda está chegando! 🎖️</div>
+            <div class="sub-motto">"Vá e vença, que por vencido não vos conheça" - BOPE</div>
+        </div>
+    </div>
+
+    <script>
+        let currentUser = null;
+        let db = JSON.parse(localStorage.getItem('pmes_master_v11') || "{}");
+        let charts = {};
+
+        // Dados do Cronograma conforme imagem
+        const scheduleData = [
+            ["Geografia", "Português", "Matemática", "História", "Português", "Redação"],
+            ["Matemática", "História", "Português", "Geografia", "História", "Redação"],
+            ["Português", "Matemática", "Geografia", "História", "Geografia", "Redação"],
+            ["História", "Geografia", "Português", "Matemática", "Português", "Redação"],
+            ["Geografia", "História", "Matemática", "Português", "Geografia", "Redação"],
+            ["Português", "Geografia", "História", "Matemática", "Português", "Redação"],
+            ["Matemática", "Português", "Geografia", "História", "História", "Redação"],
+            ["História", "Matemática", "Português", "Geografia", "Português", "Redação"],
+            ["Geografia", "Português", "História", "Matemática", "Geografia", "Redação"],
+            ["Português", "História", "Geografia", "Matemática", "Português", "Redação"],
+            ["Matemática", "Geografia", "Português", "História", "Geografia", "Redação"]
+        ];
+
+        function buildSchedule() {
+            const body = document.getElementById('schedule-body');
+            body.innerHTML = '';
+            scheduleData.forEach((week, wIndex) => {
+                let row = `<tr><td>${wIndex + 1}</td>`;
+                week.forEach((subject, dIndex) => {
+                    const cellId = `sched-${wIndex}-${dIndex}`;
+                    row += `<td class="schedule-cell" id="${cellId}" onclick="toggleSchedule('${cellId}')">${subject}</td>`;
+                });
+                row += '</tr>';
+                body.innerHTML += row;
+            });
+        }
+
+        function toggleSchedule(id) {
+            const el = document.getElementById(id);
+            el.classList.toggle('completed');
+            save();
+        }
+
+        function auth(mode) {
+            const u = document.getElementById('userInput').value;
+            const p = document.getElementById('passInput').value;
+            if(!u || !p) return alert("Preencha!");
+            if(mode === 'register') {
+                if(db[u]) return alert("Existe!");
+                db[u] = { pass: p, tasks: [], history: [], schedule: [] };
+                localStorage.setItem('pmes_master_v11', JSON.stringify(db));
+                alert("Criada!");
+            } else {
+                if(db[u]?.pass === p) {
+                    currentUser = u;
+                    document.getElementById('login-overlay').style.display = 'none';
+                    document.getElementById('dashboard-wrapper').style.display = 'block';
+                    buildSchedule();
+                    initCharts();
+                    loadData();
+                } else { alert("Erro!"); }
+            }
+        }
+
+        function initCharts() {
+            const commonOpt = { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { color: '#fff' } } } };
+            charts.yield = new Chart(document.getElementById('yieldChart'), {
+                type: 'doughnut',
+                data: { labels: ['Acertos', 'Erros'], datasets: [{ data: [0, 0], backgroundColor: ['#2ecc71', '#e74c3c'], borderWidth: 0 }] },
+                options: commonOpt
+            });
+            charts.history = new Chart(document.getElementById('historyChart'), {
+                type: 'line',
+                data: { labels: [], datasets: [{ label: 'Acertos', data: [], borderColor: '#f1c40f', backgroundColor: 'rgba(241, 196, 15, 0.2)', fill: true, tension: 0.4 }] },
+                options: { ...commonOpt, scales: { y: { beginAtZero: true, grid: { color: '#444' } }, x: { grid: { display: false } } } }
+            });
+            charts.donut = new Chart(document.getElementById('donutChart'), {
+                type: 'doughnut',
+                data: { labels: ['Concluído', 'Restante'], datasets: [{ data: [0, 100], backgroundColor: ['#3498db', '#3d4956'], borderWidth: 0 }] },
+                options: commonOpt
+            });
+        }
+
+        function addData() {
+            const date = document.getElementById('inputDate').value;
+            const correct = parseInt(document.getElementById('inputCorrect').value) || 0;
+            const wrong = parseInt(document.getElementById('inputWrong').value) || 0;
+            if(!date) return;
+            db[currentUser].history.push({ date, correct, wrong });
+            save();
+            updateUI();
+        }
+
+        function save() {
+            if(!currentUser) return;
+            db[currentUser].tasks = Array.from(document.querySelectorAll('.task-check')).map(c => c.checked);
+            db[currentUser].schedule = Array.from(document.querySelectorAll('.schedule-cell')).filter(c => c.classList.contains('completed')).map(c => c.id);
+            localStorage.setItem('pmes_master_v11', JSON.stringify(db));
+            updateUI();
+        }
+
+        function loadData() {
+            const user = db[currentUser];
+            document.querySelectorAll('.task-check').forEach((cb, i) => { if(user.tasks[i]) cb.checked = true; });
+            if(user.schedule) user.schedule.forEach(id => { const el = document.getElementById(id); if(el) el.classList.add('completed'); });
+            updateUI();
+        }
+
+        function updateUI() {
+            const user = db[currentUser];
+            const history = user.history || [];
+            let tc = 0, tw = 0;
+            history.forEach(h => { tc += h.correct; tw += h.wrong; });
+            document.getElementById('totalQ').innerText = tc + tw;
+            document.getElementById('correctQ').innerText = tc;
+            document.getElementById('wrongQ').innerText = tw;
+            charts.yield.data.datasets[0].data = [tc, tw];
+            charts.yield.update();
+            const sorted = [...history].sort((a,b) => new Date(a.date) - new Date(b.date));
+            charts.history.data.labels = sorted.map(h => h.date.split('-').reverse().slice(0,2).join('/'));
+            charts.history.data.datasets[0].data = sorted.map(h => h.correct);
+            charts.history.update();
+            const totalTasks = document.querySelectorAll('.task-check').length;
+            const doneTasks = document.querySelectorAll('.task-check:checked').length;
+            charts.donut.data.datasets[0].data = [doneTasks, totalTasks - doneTasks];
+            charts.donut.update();
+        }
+
+        function resetHistory() { if(confirm("Zerar?")) { db[currentUser].history = []; save(); } }
+    </script>
+</body>
+</html>
